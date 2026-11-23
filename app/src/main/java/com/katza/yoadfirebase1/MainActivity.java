@@ -32,7 +32,7 @@ public class MainActivity extends AppCompatActivity {
 
     private ImageView ivStudent;
     EditText etTz, etFullname, etGrade;
-    Button btnInsert, btnSelect, btnSelectAll, btnUpdate, btnDelete, btnSelectImage, btnLogout;
+    Button btnInsert, btnSelect, btnSelectAll, btnUpdate, btnDelete, btnSelectImage, btnLogout, btnGemini;
 
     TextView tvContent;
 
@@ -69,6 +69,7 @@ public class MainActivity extends AppCompatActivity {
         ivStudent = findViewById(R.id.ivStudent);
         btnSelectImage = findViewById(R.id.btnSelectImage);
         btnLogout = findViewById(R.id.btnLogout);
+        btnGemini = findViewById(R.id.btnGemini);
 
         btnLogout.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -81,6 +82,14 @@ public class MainActivity extends AppCompatActivity {
                 intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
                 startActivity(intent);
                 finish();
+            }
+        });
+
+        btnGemini.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Intent intent = new Intent(MainActivity.this, GeminiActivity.class);
+                startActivity(intent);
             }
         });
 
