@@ -56,7 +56,15 @@ public class GeminiActivity extends AppCompatActivity {
     }
 
     private void sendQuestionToGemini(String question) {
-        OkHttpClient client = new OkHttpClient();
+        sendQuestionWithRetry(question, 0);
+    }
+
+    private void sendQuestionWithRetry(String question, int attempt) {
+        OkHttpClient client = new OkHttpClient.Builder()
+                .connectTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
+                .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
+                .writeTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
+                .build();
 
         GeminiRequest geminiRequest = new GeminiRequest(question);
         Gson gson = new Gson();
@@ -76,12 +84,9 @@ public class GeminiActivity extends AppCompatActivity {
             @Override
             public void onFailure(Call call, IOException e) {
                 Log.e(TAG, "Network request failed: " + e.getMessage());
-                runOnUiThread(new Runnable() {
-                    @Override
-                    public void run() {
-                        btnSend.setEnabled(true);
-                        tvAnswer.setText("שגיאת תקשורת ברשת");
-                    }
+                runOnUiThread(() -> {
+                    btnSend.setEnabled(true);
+                    tvAnswer.setText("שגיאת תקשורת: " + e.getMessage());
                 });
             }
 
@@ -90,28 +95,28 @@ public class GeminiActivity extends AppCompatActivity {
                 try (Response res = response) {
                     if (res.isSuccessful() && res.body() != null) {
                         String jsonResponse = res.body().string();
-                        Log.d(TAG, "JSON Response: " + jsonResponse);
-
                         GeminiResponse geminiResponse = gson.fromJson(jsonResponse, GeminiResponse.class);
                         final String answer = geminiResponse.getAnswer();
 
-                        runOnUiThread(new Runnable() {
-                            @Override
-                            public void run() {
-                                btnSend.setEnabled(true);
-                                tvAnswer.setText(answer);
-                            }
+                        runOnUiThread(() -> {
+                            btnSend.setEnabled(true);
+                            tvAnswer.setText(answer);
                         });
                     } else {
                         final int statusCode = res.code();
-                        Log.e(TAG, "Server error code: " + statusCode);
-                        runOnUiThread(new Runnable() {
-                            @Override
-                            public void run() {
+                        // אם השרת עמוס (503) וניסינו פחות מ-3 פעמים, ננסה שוב אחרי 2 שניות
+                        if (statusCode == 503 && attempt < 3) {
+                            runOnUiThread(() -> tvAnswer.setText("השרת עמוס, מנסה שוב (" + (attempt + 1) + "/3)..."));
+                            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(
+                                    () -> sendQuestionWithRetry(question, attempt + 1),
+                                    2000
+                            );
+                        } else {
+                            runOnUiThread(() -> {
                                 btnSend.setEnabled(true);
                                 tvAnswer.setText("שגיאה מהשרת: קוד " + statusCode);
-                            }
-                        });
+                            });
+                        }
                     }
                 }
             }
