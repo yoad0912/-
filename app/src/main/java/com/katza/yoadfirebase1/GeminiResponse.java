@@ -16,7 +16,11 @@ public class GeminiResponse {
             return "לא התקבלה תשובה";
         }
         String text = candidate.content.parts.get(0).text;
-        return text != null ? text : "לא התקבלה תשובה";
+        if (text != null) {
+            return text;
+        } else {
+            return "לא התקבלה תשובה";
+        }
     }
 
     private static class Candidate {

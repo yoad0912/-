@@ -25,7 +25,7 @@ import okhttp3.Response;
 public class GeminiActivity extends AppCompatActivity {
 
     private static final String TAG = "GeminiApiDebug";
-    private static final String MODEL_NAME = "gemini-flash-latest";
+    private static final String MODEL_NAME = "gemini-4-hydrogen"; //"gemini-flash-latest";
 
     private EditText etQuestion;
     private Button btnSend;
@@ -84,19 +84,29 @@ public class GeminiActivity extends AppCompatActivity {
             @Override
             public void onFailure(Call call, IOException e) {
                 Log.e(TAG, "Network request failed: " + e.getMessage());
-                runOnUiThread(() -> {
-                    btnSend.setEnabled(true);
-                    tvAnswer.setText("שגיאת תקשורת: " + e.getMessage());
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        btnSend.setEnabled(true);
+                        tvAnswer.setText("שגיאת תקשורת: " + e.getMessage());
+                    }
                 });
             }
 
             @Override
-            public void onResponse(Call call, Response response) throws IOException {
+            public void onResponse(Call call, Response response) {
                 try (Response res = response) {
                     if (res.isSuccessful() && res.body() != null) {
                         String jsonResponse = res.body().string();
+                        Log.d(TAG, "Response JSON: " + jsonResponse);
                         GeminiResponse geminiResponse = gson.fromJson(jsonResponse, GeminiResponse.class);
-                        final String answer = geminiResponse.getAnswer();
+                        
+                        final String answer;
+                        if (geminiResponse != null) {
+                            answer = geminiResponse.getAnswer();
+                        } else {
+                            answer = "שגיאה בפענוח תשובת השרת";
+                        }
 
                         runOnUiThread(() -> {
                             btnSend.setEnabled(true);
@@ -104,20 +114,54 @@ public class GeminiActivity extends AppCompatActivity {
                         });
                     } else {
                         final int statusCode = res.code();
+                        String errorBody = "";
+                        if (res.body() != null) {
+                            errorBody = res.body().string();
+                        }
+                        Log.e(TAG, "Server error (" + statusCode + "): " + errorBody);
+
                         // אם השרת עמוס (503) וניסינו פחות מ-3 פעמים, ננסה שוב אחרי 2 שניות
                         if (statusCode == 503 && attempt < 3) {
-                            runOnUiThread(() -> tvAnswer.setText("השרת עמוס, מנסה שוב (" + (attempt + 1) + "/3)..."));
+                            runOnUiThread(new Runnable() {
+                                @Override
+                                public void run() {
+                                    tvAnswer.setText("השרת עמוס, מנסה שוב (" + (attempt + 1) + "/3)...");
+                                }
+                            });
                             new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(
-                                    () -> sendQuestionWithRetry(question, attempt + 1),
+                                    new Runnable() {
+                                        @Override
+                                        public void run() {
+                                            sendQuestionWithRetry(question, attempt + 1);
+                                        }
+                                    },
                                     2000
                             );
                         } else {
-                            runOnUiThread(() -> {
-                                btnSend.setEnabled(true);
-                                tvAnswer.setText("שגיאה מהשרת: קוד " + statusCode);
+                            final String displayError;
+                            if (errorBody.isEmpty()) {
+                                displayError = "שגיאה מהשרת (קוד " + statusCode + ")";
+                            } else {
+                                displayError = "שגיאה מהשרת (קוד " + statusCode + "): " + errorBody;
+                            }
+                            runOnUiThread(new Runnable() {
+                                @Override
+                                public void run() {
+                                    btnSend.setEnabled(true);
+                                    tvAnswer.setText(displayError);
+                                }
                             });
                         }
                     }
+                } catch (Throwable t) {
+                    Log.e(TAG, "Exception processing response", t);
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            btnSend.setEnabled(true);
+                            tvAnswer.setText("שגיאה בעת עיבוד התשובה: " + t.getMessage());
+                        }
+                    });
                 }
             }
         });
