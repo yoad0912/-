@@ -28,6 +28,7 @@ import java.util.ArrayList;
 
 public class MainActivity extends AppCompatActivity {
 
+    private NetworkReceiver networkReceiver = new NetworkReceiver();
     private FireStoreDAO fsDAO;
 
     private ImageView ivStudent;
@@ -223,6 +224,7 @@ public class MainActivity extends AppCompatActivity {
     protected void onStop() {
         super.onStop();
         fsDAO.stopListening();
+        unregisterReceiver(networkReceiver);
     }
 
     // המרת תמונה מ-ImageView למחרוזת Base64 (לשמירה במסד)
@@ -250,6 +252,16 @@ public class MainActivity extends AppCompatActivity {
             }
         }
     }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        android.content.IntentFilter filter = new android.content.IntentFilter(android.net.ConnectivityManager.CONNECTIVITY_ACTION);
+        registerReceiver(networkReceiver, filter);
+    }
+
+
+
 
 
 }
